@@ -176,7 +176,7 @@ const defaults=[
     "category": "Photo",
     "url": "https://www.sigma-photo.fr/objectifs-photo/411-18-50mm-f28-dc-dn-contemporary.html",
     "note": "F2.8 DC DN | Contemporary · Zoom standard",
-    "details": "Monture à préciser : Fujifilm X, Sony E, L-Mount ou Canon RF",
+    "details": "Monture Fujifilm X uniquement · réf. Sigma 585975",
     "image": "assets/sigma-18-50.jpg",
     "favorite": false
   },
