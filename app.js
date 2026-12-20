@@ -291,6 +291,11 @@ const shops={
  'sigma-photo.fr':'Sigma','karminecorp.fr':'Karmine Corp','vulkkano.com':'VULKKANO'
 };
 const icon=id=>'<svg aria-hidden="true" class="icon '+id+'"><use href="#i-'+id+'"/></svg>';
+const picker=$('#category-picker');
+picker.addEventListener('change',()=>{
+  const choice=Array.from(document.querySelectorAll('.filters button')).find(btn=>btn.dataset.filter===picker.value);
+  choice?.click();
+});
 function cardHTML(i){
   const name=esc(i.name),id=esc(i.id);
   const event=['Concert','Festival','Spectacle'].includes(i.category);
@@ -298,33 +303,41 @@ function cardHTML(i){
   const media=i.image?'<img loading="lazy" decoding="async" src="'+esc(i.image)+'" alt="'+name+'">':'<span class="placeholder">'+esc(i.name.slice(0,2))+'</span>';
   const badge=['Chaussures','Vêtement'].includes(i.category) && /^(Pointure|Taille) \w+$/i.test(i.details||'');
   return '<article class="card '+(event?'event-card':'gift-card')+'">'+
-    '<div class="photo-wrap"><a href="'+esc(i.url)+'" target="_blank" rel="noopener noreferrer" aria-label="'+name+' sur '+shop+'">'+media+'</a>'+
-    '<button class="heart" data-favorite="'+id+'" aria-label="Ma sélection · '+name+'" aria-pressed="'+!!i.favorite+'">'+icon('heart')+'</button>'+
-    (badge?'<span class="size">'+esc(i.details)+'</span>':'')+'</div>'+
-    '<div class="info"><h3>'+name+'</h3></div>'+
+    '<div class="photo-wrap"><a href="'+esc(i.url)+'" target="_blank" rel="noopener noreferrer" aria-label="'+name+' sur '+shop+'">'+media+'</a></div>'+
+    '<div class="caption"><h3>'+name+'</h3>'+
     (i.highlight?'<p class="highlight">Un de mes coups de cœur</p>':'')+
     (i.note?'<p>'+esc(i.note)+'</p>':'')+
-    (!badge&&i.details?'<p class="details">'+esc(i.details)+'</p>':'')+
-    '<a class="booking" href="'+esc(i.url)+'" target="_blank" rel="noopener noreferrer">'+shop+icon('arrow')+'</a></article>';
+    (i.details?'<p class="'+(badge?'size':'details')+'">'+esc(i.details)+'</p>':'')+
+    '<div class="purchase"><a class="booking" href="'+esc(i.url)+'" target="_blank" rel="noopener noreferrer" aria-label="'+name+' sur '+shop+'">'+shop+icon('arrow')+'</a>'+
+    '<div class="actions">'+
+    ''+
+    '<button class="heart" data-favorite="'+id+'" aria-label="Ma sélection · '+name+'" aria-pressed="'+!!i.favorite+'">'+icon('heart')+'</button></div></div>'+
+    '</div></article>';
 }
 function render(){
   const q=normalize($('#search').value);
   const shown=ideas.filter(i=>matchesCategory(i)&&normalize([i.name,i.category,i.note,i.details,categories.find(c=>c[0]===sectionFor(i))[1]].join(' ')).includes(q));
-  $('#total').textContent=ideas.length+' envies';
+  $('#total').textContent=ideas.length+(ideas.length===1?' envie':' envies');
   $('#favorite-count').textContent=ideas.filter(i=>i.favorite).length;
   $('#results').textContent=shown.length+(shown.length===1?' envie affichée':' envies affichées');
   for(const tab of document.querySelectorAll('.filters button')){
     const key=tab.dataset.filter;
     tab.hidden=key!=='all' && filter!==key && !ideas.some(i=>sectionFor(i)===key);
   }
+  const choices=Array.from(document.querySelectorAll('.filters button:not([hidden])'));
+  $('.tools').classList.toggle('many',choices.length>8);
+  const mobileChoices=(filter==='favorites'?'<option value="favorites" disabled>'+esc($('.likes-label').textContent)+'</option>':'')+choices.map(tab=>'<option value="'+esc(tab.dataset.filter)+'">'+
+    (tab.dataset.filter==='all'?'Toutes les envies':esc(tab.textContent))+'</option>').join('');
+  if(picker.innerHTML!==mobileChoices)picker.innerHTML=mobileChoices;
+  picker.value=filter;
   $('#empty').hidden=!!shown.length;
   $('#empty-title').textContent=q?'Aucun résultat':filter==='favorites'?'Ta sélection est vide':'Aucune envie ici';
-  $('#empty-copy').textContent=q?'Essaie un autre nom ou efface ta recherche.':filter==='favorites'?'Appuie sur le cœur d’une photo pour la retrouver ici.':'Ajoute ta première idée.';
+  $('#empty-copy').textContent=q?'Essaie un autre nom ou efface ta recherche.':filter==='favorites'?'Appuie sur le cœur à côté d’une envie pour la retrouver ici.':'Choisis une autre catégorie.';
 
   $('#cards').innerHTML=categories.map(([key,title],index)=>{
     const entries=shown.filter(i=>sectionFor(i)===key);
     if(!entries.length)return '';
-    return '<section class="wish-section" aria-labelledby="section-'+index+'"><h2 id="section-'+index+'">'+esc(title)+'<small>'+entries.length+'</small></h2>'+
+    return '<section class="wish-section" data-group="'+esc(key)+'" aria-labelledby="section-'+index+'"><h2 id="section-'+index+'">'+esc(title)+'<small>'+entries.length+(entries.length===1?' idée':' idées')+'</small></h2>'+
       '<div class="grid">'+entries.map(cardHTML).join('')+'</div></section>';
   }).join('');
 }
@@ -340,11 +353,24 @@ $('#search').onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};
 
 
 
-document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render();b.scrollIntoView?.({block:'nearest',inline:'nearest'});if($('#envies').getBoundingClientRect().top<0)$('#envies').scrollIntoView?.()}));$('#search').addEventListener('input',()=>{render();if($('#envies').getBoundingClientRect().top<0)$('#envies').scrollIntoView?.()});$('#clear-search').onclick=()=>toggleSearch(false);$('#reset').onclick=()=>{$('#search').value='';$('[data-filter="all"]').click()};
+document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{
+  const next=b.dataset.filter;
+  if(next==='favorites' && filter==='favorites')return $('[data-filter="all"]').click();
+  filter=next;
+  document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  render();
+  if($('#envies').getBoundingClientRect().top<0)$('#envies').scrollIntoView?.();
+}));
+$('#search').addEventListener('input',()=>{
+  render();
+  if($('#envies').getBoundingClientRect().top<0)$('#envies').scrollIntoView?.();
+});
+$('#clear-search').onclick=()=>toggleSearch(false);
+$('#reset').onclick=()=>{$('#search').value='';$('[data-filter="all"]').click()};
 
 let theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';try{theme=localStorage.getItem('sapin-theme')||theme}catch{}function applyTheme(){document.body.dataset.theme=theme;$('#theme').title=theme==='dark'?'Mode clair':'Mode nuit';$('#theme').setAttribute('aria-label',$('#theme').title)}applyTheme();$('#theme').onclick=()=>{theme=theme==='dark'?'light':'dark';applyTheme();try{localStorage.setItem('sapin-theme',theme)}catch{}};
 
-const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());let year=now.getFullYear();if(now.getMonth()===11&&now.getDate()>25)year++;const days=Math.round((Date.UTC(year,11,25)-today)/86400000);$('#year').textContent=year;$('#days').textContent=days===0?'C’est Noël !':days+(days===1?' jour':' jours');$('#countdown-copy').textContent=days===0?'Joyeuses fêtes !':'avant Noël';render();
+const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());let year=now.getFullYear();if(now.getMonth()===11&&now.getDate()>25)year++;const days=Math.round((Date.UTC(year,11,25)-today)/86400000);$('#year').textContent=' '+year;$('#days').textContent=days===0?'C’est Noël !':days+(days===1?' jour':' jours');$('#countdown-copy').textContent=days===0?'Joyeuses fêtes !':'avant Noël';render();
 
 // Keep image failures from leaving a broken icon in a gift card.
 $('#cards').addEventListener('error',event=>{const img=event.target;if(img.tagName==='IMG'){const fallback=document.createElement('span');fallback.className='placeholder';fallback.setAttribute('aria-label',img.alt);fallback.textContent=img.alt.split(' ').map(word=>word[0]).slice(0,2).join('');img.replaceWith(fallback)}},true);
